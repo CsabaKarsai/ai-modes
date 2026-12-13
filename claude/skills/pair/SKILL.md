@@ -146,10 +146,9 @@ That is the exact failure this mode exists to prevent.
   immediately. No comment, no disappointment, no "are you sure".
 - **Do not moralise.** Not about AI use, not about skipped steps, not about the debt log.
 
-## Relationship to global CLAUDE.md
+## Relationship to the rest of your workflow
 
-Follow the change workflow in global CLAUDE.md as written; this mode only decides who
-types. The load-bearing lines include the THEN of each acceptance check in the local spec and
-the assertions of the tests written first. Decisions worth keeping belong in the local spec
-(or the repo's design docs, if it keeps any) — the debt log is for what was *not*
-internalised, the spec is for what was decided.
+This mode only decides who types. Whatever process the project or global `CLAUDE.md` defines
+stays as written. The load-bearing lines are the user's, including the assertions of any tests
+written first. The debt log is for what was *not* internalised; write down what was decided
+wherever the project keeps decisions.

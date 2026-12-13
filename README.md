@@ -97,7 +97,7 @@ was delegated.
 
 ## How to use it
 
-- **Do nothing and you are in `plan:pair`.** The absence of session state *is* the default.
+- **Do nothing and you are in `pair`.** The absence of session state *is* the default.
 - **Switch freely**, any direction, any number of times, mid-task. The last command typed wins
   and explicitly supersedes the protocol text of whichever mode preceded it in the session.
 - **A switch does nothing but switch.** Claude answers with one line — `Switched to ai-mode
@@ -112,82 +112,6 @@ A typical task in `pair`: constraints and options arrive, you predict, you get t
 agree the split, you type the mechanism while scaffolding is written around you, then you answer
 the failure and 03:00 questions. When the clock wins instead, type `/solve` and stop thinking
 about learning; take the recall pass afterwards if you have ten minutes.
-
-### Phases: plan and implement
-
-A session is always in a `phase:mode`; a fresh one is `plan:pair`. `/phase plan` or
-`/phase implement` changes the phase and keeps the mode; `/solve`, `/pair` and `/study` change
-the mode and keep the phase.
-
-| Phase | Produces | Frozen |
-| --- | --- | --- |
-| `plan` | The local spec (`REQUIREMENTS.md`), `PLAN.md`, design decisions | nothing |
-| `implement` | Tests and code; progress in `PLAN.md` | spec and design docs, in every mode |
-
-The guard sees paths, not authorship, so what each mode means inside a phase is carried by the
-per-turn banner:
-
-| Phase | `pair` | `solve` | `study` |
-| --- | --- | --- | --- |
-| `plan` | One question at a time; you write the THEN of each acceptance check; Claude writes the rest of the spec and plan as agreed scaffolding | Claude drafts spec and plan from your answers; you accept or refine | Claude quizzes on the problem; writes nothing |
-| `implement` | You type the load-bearing lines, including test assertions; Claude writes scaffolding | Claude writes everything | No code |
-
-The freeze stops an implementing agent changing the contract to make its own tests pass. If
-the spec turns out wrong, Claude stops and says why; only you go back, with `/phase plan`.
-
-Paths are matched relative to the root of the git repo containing the file, so a checkout, a
-worktree and another repository behave the same; outside a repo nothing is frozen. A path takes
-the first class that matches:
-
-| Class | Default patterns (`guard.conf`) | Frozen in |
-| --- | --- | --- |
-| plan | `.requirements/*/PLAN.md` | never |
-| spec | `.requirements/**` | `implement` |
-| design | `.system_design/SYSTEM_DESIGN.md docs/adr/**` | `implement` |
-
-Override per repo without committing anything: `git config --local ai-modes.spec "specs/**"`
-(also `ai-modes.plan`, `ai-modes.design`). Add `.requirements/` to your global git ignore.
-
-### Keeping the spec honest
-
-```sh
-~/.claude/hooks/spec-check.sh              # check the newest .requirements/*/ of this repo
-~/.claude/hooks/spec-check.sh install      # once per repo: local pre-push + commit-msg hooks
-~/.claude/hooks/spec-check.sh uninstall
-```
-
-Spec conventions the tooling reads:
-
-- `PLAN.md` steps are checkboxes (`- [ ]` / `- [x]`), ticked as each step is verified.
-- Each Verification line names its checks and either a command run from the repo root
-  (`` - AC-1, AC-2: `terraform test` ``, exit 0 = pass) or `- AC-3: manual — what to check`.
-
-```
-PASS     AC-1   promtool test rules tests/gateway.yaml
-MANUAL   AC-3   manual — alert visible in staging Alertmanager
-MISSING  AC-4   no Verification line
-```
-
-- **`pre-push`** runs the check when the repo has a spec and blocks the push if a check is
-  missing, unparsable or failing.
-- **`commit-msg`** rejects messages containing `AC-<digits>`, `.requirements/` or an AI
-  attribution line (an AI co-author trailer, "Generated with <tool>"): the local spec and the AI
-  setup never show up in shared history.
-- **`WARN`** when one command proves more than 3 checks: it still passes, but a narrower command
-  per check (a test filter, a named case) proves more.
-- **Shared text is scanned before it leaves.** The guard runs the same scanner on `git commit`
-  and `git tag`, on `gh pr|issue|release create|edit|comment|review` (including `--body-file`),
-  and on write calls to GitHub, Atlassian and Slack MCP tools. Jira, Confluence and Slack skip
-  the `AC-n` rule, because teams number their own acceptance criteria there. Opt a repo out for
-  git/gh with `git config --local ai-modes.leakcheck off`.
-- **Reminder.** Once per session, a repo with a spec but without the hooks gets a hint to run
-  `spec-check.sh install`; silence it with `git config --local ai-modes.hooks off`.
-- Hooks are symlinks in the repo's common hooks dir (all worktrees), nothing is committed, and
-  an existing hook that is not ours is left alone. Claude may not skip them: the guard denies
-  `--no-verify`, `git commit -n` and `core.hooksPath` in every mode. You still can.
-- **Phase hints.** In `plan`, if the newest `PLAN.md` has ticked and unticked steps, the banner
-  suggests `/phase implement`. In `implement` with no spec containing acceptance checks, it
-  warns that nothing meaningful is frozen.
 
 ### Orthogonal to Claude Code permission modes
 
@@ -242,16 +166,15 @@ you across repositories.
 
 | Path | Purpose |
 | --- | --- |
-| `skills/{pair,solve,study,debt,phase}/SKILL.md` | The five commands. Each is a skill with `disable-model-invocation: true`, so only you can trigger it. |
+| `skills/{pair,solve,study,debt}/SKILL.md` | The four commands. Each is a skill with `disable-model-invocation: true`, so only you can trigger it. |
 | `hooks/safe-run.sh` | Fail-open wrapper that launches the other two hooks. See below. |
-| `hooks/mode-set.sh` | Writes the per-session `phase:mode`, records the switch and who made it, prints the running override count. Run only by `mode-banner.sh`. |
+| `hooks/mode-set.sh` | Writes the per-session mode, records the switch and who made it, prints the running override count. Run only by `mode-banner.sh`. |
 | `hooks/mode-guard.sh` | `PreToolUse` enforcement, plus the user-only switch rule in every mode. |
-| `hooks/mode-banner.sh` | `UserPromptSubmit`: applies `/solve`, `/pair`, `/study`, `/phase`, reverts switches you did not make, injects the active mode and phase. |
+| `hooks/mode-banner.sh` | `UserPromptSubmit`: applies `/solve`, `/pair`, `/study`, reverts switches you did not make, injects the active mode. |
 | `hooks/pair-unlock.sh` | Marks one path as agreed scaffolding, writable in `pair`. |
 | `hooks/debt.sh` | `add` records a decision or a gap; `report` prints the summary used by `/debt` and `/study`. |
-| `hooks/spec-check.sh` | Checks the newest local spec's acceptance checks against their verification commands; `install` adds it to a repo as local `pre-push` and `commit-msg` hooks. |
-| `ai-mode/guard.conf` | The never-guarded paths, what counts as a document, and the phase path classes. Deliberately contains no technology list. |
-| `ai-mode/sessions/<session-id>` | Active `phase:mode`. Absent file means `plan:pair`; a mode-only file from an older version reads as `plan:<mode>`. |
+| `ai-mode/guard.conf` | The never-guarded paths, and what counts as a document. Deliberately contains no technology list. |
+| `ai-mode/sessions/<session-id>` | Active mode. Absent file means `pair`; a `phase:mode` file from an older version reads as its mode. |
 | `ai-mode/unlocked/<session-id>` | Paths unlocked as scaffolding in this session. |
 | `ai-mode/debt.md` | TSV: date, session, kind (`decision` / `gap`), tag, text, why. |
 | `ai-mode/events.tsv` | Mode-switch history: time, session, from, to, source (`user`, `direct` or `revert`; rows without a source predate it and count as `user`). |
@@ -263,8 +186,8 @@ gitignored. It is personal data and may reference internal systems.
 
 ### How the three mechanisms fit together
 
-1. **State** — the `UserPromptSubmit` hook sees `/solve`, `/pair`, `/study` or `/phase` in what
-   you typed and runs `mode-set.sh`, writing `phase:mode` to a file keyed by the hook's
+1. **State** — the `UserPromptSubmit` hook sees `/solve`, `/pair` or `/study` in what
+   you typed and runs `mode-set.sh`, writing the mode to a file keyed by the hook's
    `session_id`, so state is per session and concurrent sessions can hold different states. The switch lives in the
    hook, not in the skill, because that hook only fires on prompts you submit: a switch there
    is yours by construction. The skill body only confirms the switch in one line.
@@ -276,10 +199,10 @@ gitignored. It is personal data and may reference internal systems.
      the guard) is restored, alerted in the banner,
      logged as `revert` and counted by `/debt`.
 2. **Enforcement** — a `PreToolUse` hook on `Write|Edit|NotebookEdit|Bash` returns a `deny`
-   decision with a reason the model reads. It checks the phase freeze first, then the mode. It also inspects Bash commands for actual write
+   decision with a reason the model reads. It checks the mode. It also inspects Bash commands for actual write
    targets, so redirects and in-place edits cannot route around the lock.
-3. **Anti-drift** — a `UserPromptSubmit` hook prints the active mode and phase and their rules
-   on *every* turn (`[AI-MODE: ...]` and `[AI-PHASE: ...]`), and that output is injected into
+3. **Anti-drift** — a `UserPromptSubmit` hook prints the active mode and its rules
+   on *every* turn (`[AI-MODE: ...]`), and that output is injected into
    Claude's context. It is an instruction to the model, not something shown in the chat. This is what stops a long session from
    sliding back into old behaviour, and it is why the default works in sessions where no skill
    was ever invoked.
@@ -305,6 +228,12 @@ Keep `safe-run.sh` tiny and leave it alone. It is the one file with no safety ne
 - **Bash write detection is a heuristic.** It catches redirects, `tee` and in-place edits aimed
   at a locked path, but not every exotic way to write a file, and it can occasionally fire on a
   command that only reads. Overriding costs one word.
+- **Subagents inherit the mode but not its instructions.** The guard covers them (same session
+  ID, same lock, same unlock list; verified in `solve` only), but they do not see the per-turn
+  `[AI-MODE: ...]` banner, so teaching rules, output shape and debt logging reach them only if the
+  parent relays them, which nothing enforces. In `pair`, a subagent is also a way around the lock
+  for anything already unlocked. Recommendation: use `solve` for multi-agent workflows, or stay
+  single-agent when you want `pair` or `study`.
 - **Output shape has no mechanical enforcement.** No hook can measure output length, so the
   answer-shaping rules live in the banner and will drift more than the write lock does.
 - **Switch-only behaviour is prompt-level.** No hook can stop a model from talking, so the
@@ -314,20 +243,13 @@ Keep `safe-run.sh` tiny and leave it alone. It is the one file with no safety ne
 - **Switch protection is a heuristic too.** The guard catches `mode-set.sh` in command position
   and writes to `~/.claude/ai-mode/` it can see. An exotic route (say, Python writing the state
   file) gets past it; the tamper check then restores your mode at the next prompt and logs it.
-  Deleting the session file is not reverted, because it falls back to `plan:pair`, the safe
+  Deleting the session file is not reverted, because it falls back to `pair`, the safe
   direction.
 - **Unlocking is self-declared.** Claude decides what counts as scaffolding. The check is
   visibility: every unlock is a line in the transcript, so unlocking broadly to move faster is
   plainly visible.
 - **Editing `mode-guard.sh` while in `pair` is self-blocking**, because guard source necessarily
   contains redirect syntax and trips its own detector. Use `/solve`.
-- **The leak scan is pattern-based.** It catches the IDs, paths and attribution lines it knows,
-  not a paraphrase of the spec; and it can block text that only quotes them (opt-out per repo).
-- **A passing test can still be a weaker test.** The checker proves the named commands pass,
-  not that their assertions were left alone. `pair` covers this (you type the assertions); in
-  `solve` it is an instruction in the banner.
-- **Freezes see only what the guard sees.** A CLI tool that writes files itself is not
-  inspected, only Write/Edit and Bash redirects, `tee` and `sed -i`.
 - **Two open defects:** relative write targets are resolved against the session working
   directory rather than the directory after a `cd` inside the same command (produces a false
   deny, and a wrong path in the log); and a YAML folded block scalar (`>-`) is misread as a
