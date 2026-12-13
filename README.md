@@ -132,6 +132,29 @@ setting — a locked write is still blocked in `auto`.
 
 Shift+Tab cycles the permission mode only; it never changes the AI mode. Two separate switches.
 
+### Not the same as the Learning output style
+
+Claude Code's `/output-style learning` is a different mechanism with a similar goal. Its
+description is that Claude pauses and asks you to write small pieces of code. It changes
+Claude's instructions and nothing else.
+
+| | `/output-style learning` | `pair` (ai-modes) |
+| --- | --- | --- |
+| Mechanism | A system-prompt style | A prompt banner every turn **and** a `PreToolUse` hook |
+| Writes | Claude can still write the code | Denied until a path is unlocked as agreed scaffolding |
+| Protocol | Hands you small snippets to write | Constraints, alternatives without a verdict, your prediction, the delta, then an agreed split |
+| Switching | A setting you change on purpose | `/solve`, `/pair`, `/study` mid-task, in one word |
+| Record | None | Decision and gap log, `/debt`, override count |
+
+**Do not use them together.** They give Claude two overlapping sets of instructions about who
+writes code and when to stop, and nothing says which one wins. A common clash: the Learning style
+asks you to type a snippet while `pair` has every write locked until you agree the split. Pick
+one for a session. Use ai-modes when you want the lock, the modes or the debt log, and
+the Learning style when a light nudge is enough. The same goes for any output style that
+changes who writes the code: `solve` already sets its own tone, so a terse style such as
+Concise is redundant there, and a style that fights it (for example one that explains each
+choice) works against it.
+
 ## Install
 
 Requires `jq`.
