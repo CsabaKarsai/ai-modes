@@ -2,6 +2,8 @@
 
 The half that cannot be automated. The modes enforce the mechanics; this is the judgment.
 
+> Installed as a plugin, the commands are namespaced: `/ai-modes:solve`, `/ai-modes:pair`, `/ai-modes:study`, `/ai-modes:debt`. The bare forms below work too.
+
 ## The principle
 
 AI does not erase skill. It removes the conditions under which skill forms — retrieval,
@@ -173,14 +175,14 @@ Know the edges, so you are not surprised by them:
 
 ## Tuning
 
-- `~/.claude/ai-modes/guard.conf` — the never-guarded paths and what counts as a document.
+- `~/.claude/ai-modes/guard.conf` (optional; see `ai-modes/guard.conf.example`) — the never-guarded paths and what counts as a document. Built-in defaults apply when it is absent.
   Deliberately contains no list of technologies or skill areas: which work deserves the tax is
   your call, made by choosing a mode, and a stored list would rot as you improve.
 - Debt log: `~/.claude/ai-modes/debt.md` (TSV: date, session, kind, tag, text, why) where
   `kind` is `decision` (why X over Y) or `gap` (asked, could not answer). Written by
   `hooks/debt.sh add`; read by `hooks/debt.sh report`. Safe to prune.
 - Mode history: `~/.claude/ai-modes/events.tsv`, with a source column (`user`, `direct`, `revert`).
-- **Switch the whole thing off:** delete the `hooks` block from `~/.claude/settings.json`.
+- **Switch the whole thing off:** disable the plugin (`/plugin`), or for the script install delete the `hooks` block from `~/.claude/settings.json`.
 - **Fail-open safety.** Both hooks are launched through `hooks/safe-run.sh`, which syntax-checks
   the target script and exits 0 if it does not parse. Without this, one typo in a hook breaks
   every Write, Edit and Bash call in every session — and repairing it needs exactly those tools,

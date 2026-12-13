@@ -136,36 +136,62 @@ Shift+Tab cycles the permission mode only; it never changes the AI mode. Two sep
 
 Requires `jq`.
 
+### As a plugin (recommended)
+
+```text
+/plugin marketplace add CsabaKarsai/ai-modes
+/plugin install ai-modes --marketplace CsabaKarsai/ai-modes
+```
+
+The plugin registers the hooks and the four skills itself; nothing in your `settings.json` is
+edited, and `/plugin` handles updates and removal. As a plugin the commands are namespaced:
+`/ai-modes:solve`, `/ai-modes:pair`, `/ai-modes:study`, `/ai-modes:debt`. The prompt hook also
+accepts the bare `/solve`, `/pair` and `/study` (what `install.sh` gives you).
+
+Differences from the script install:
+- `rules/ai-modes.md` is not part of a plugin. The per-turn banner already states the active mode
+  in every session, so nothing is lost; copy the file to `~/.claude/rules/` yourself if you want
+  the always-loaded rule as well.
+- The guard's settings are built in. To override them, copy `ai-modes/guard.conf.example` to
+  `~/.claude/ai-modes/guard.conf`.
+- Your data stays in `~/.claude/ai-modes/` and survives plugin updates.
+
+### From a checkout (fallback)
+
 ```sh
-git clone <this repo> ~/dev/ai-modes
+git clone https://github.com/CsabaKarsai/ai-modes ~/dev/ai-modes
 cd ~/dev/ai-modes && ./install.sh
 ```
 
-Symlinks the skills, hooks, playbook and `rules/*.md` into `~/.claude`, copies `ai-modes/guard.conf` if absent,
-and merges the hooks block into `settings.json` without touching your other settings. Anything
-replaced is backed up under `~/.claude/backups/`. Set `CLAUDE_DIR` to install elsewhere.
+`install.sh` **refuses to run if the plugin is installed**, because both would register the same
+hooks and everything would run twice. If it ever happens anyway (plugin installed after the
+script), the banner prints an `[AI-MODES WARNING]`; run `./uninstall.sh` and keep the plugin.
 
-The modes section loads as a user-level rule (`~/.claude/rules/ai-modes.md`), so the rules apply in
-sessions where no mode command was typed, and `~/.claude/CLAUDE.md` stays untouched. That matters
-when another tool manages that file: a personal section inside it would show
-up as a local edit on every sync.
+It symlinks the skills, hooks, playbook and `rules/*.md` into `~/.claude` and merges the hooks
+(taken from `claude/hooks/hooks.json`) into `settings.json` without touching your other settings.
+Anything replaced is backed up under `~/.claude/backups/`. Set `CLAUDE_DIR` to install elsewhere.
+The rule loads as `~/.claude/rules/ai-modes.md`, so `~/.claude/CLAUDE.md` stays untouched, which
+matters when another tool manages that file.
 
-`./uninstall.sh` removes the symlinks and the hooks block, leaving your data alone.
+`./uninstall.sh` removes the symlinks and the hooks, leaving your data alone.
 
-`tests/aimodes-test.sh` runs the hook tests from this checkout against a throwaway `HOME`; it
-exits non-zero on any failure. Requires `jq`.
+`tests/aimodes-test.sh` runs the hook tests from this checkout against a throwaway `HOME`,
+including a plugin-shaped copy; it exits non-zero on any failure. `claude plugin validate .` and
+`claude plugin validate ./claude` check the manifests. Requires `jq`.
 
 Everything is `$HOME`-relative — no path in this repo assumes a particular username.
 
 ## Implementation
 
-Everything installs under `~/.claude/`. No project files are touched, so the setup travels with
-you across repositories.
+Nothing in your projects is touched, so the setup travels with you across repositories. Code lives
+in the plugin directory (or `~/.claude/` for the script install); data lives in `~/.claude/ai-modes/`.
 
 ### Files
 
 | Path | Purpose |
 | --- | --- |
+| `.claude-plugin/marketplace.json` (repo root), `claude/.claude-plugin/plugin.json` | The marketplace entry and the plugin manifest. The plugin root is `claude/`. |
+| `hooks/hooks.json` | The two hook registrations, using `${CLAUDE_PLUGIN_ROOT}`; `install.sh` reads the same file. |
 | `skills/{pair,solve,study,debt}/SKILL.md` | The four commands. Each is a skill with `disable-model-invocation: true`, so only you can trigger it. |
 | `hooks/safe-run.sh` | Fail-open wrapper that launches the other two hooks. See below. |
 | `hooks/mode-set.sh` | Writes the per-session mode, records the switch and who made it, prints the running override count. Run only by `mode-banner.sh`. |
@@ -173,11 +199,11 @@ you across repositories.
 | `hooks/mode-banner.sh` | `UserPromptSubmit`: applies `/solve`, `/pair`, `/study`, reverts switches you did not make, injects the active mode. |
 | `hooks/pair-unlock.sh` | Marks one path as agreed scaffolding, writable in `pair`. |
 | `hooks/debt.sh` | `add` records a decision or a gap; `report` prints the summary used by `/debt` and `/study`. |
-| `ai-modes/guard.conf` | The never-guarded paths, and what counts as a document. Deliberately contains no technology list. |
-| `ai-modes/sessions/<session-id>` | Active mode. Absent file means `pair`; a `phase:mode` file from an older version reads as its mode. |
-| `ai-modes/unlocked/<session-id>` | Paths unlocked as scaffolding in this session. |
-| `ai-modes/debt.md` | TSV: date, session, kind (`decision` / `gap`), tag, text, why. |
-| `ai-modes/events.tsv` | Mode-switch history: time, session, from, to, source (`user`, `direct` or `revert`; rows without a source predate it and count as `user`). |
+| `ai-modes/guard.conf.example` | Optional override for the never-guarded paths and the document patterns; the defaults are built into the guard. Deliberately contains no technology list. |
+| `~/.claude/ai-modes/sessions/<session-id>` | Active mode. Absent file means `pair`; a `phase:mode` file from an older version reads as its mode. |
+| `~/.claude/ai-modes/unlocked/<session-id>` | Paths unlocked as scaffolding in this session. |
+| `~/.claude/ai-modes/debt.md` | TSV: date, session, kind (`decision` / `gap`), tag, text, why. |
+| `~/.claude/ai-modes/events.tsv` | Mode-switch history: time, session, from, to, source (`user`, `direct` or `revert`; rows without a source predate it and count as `user`). |
 | `AI-PLAYBOOK.md` | The judgment half: which mode when, and paste-able equivalents for the claude.ai chat UI, where slash commands do not exist. |
 | `rules/ai-modes.md` | A short user-level rule naming the modes, so they apply even in a session where no command was typed. Loaded like `CLAUDE.md`, without editing it. |
 
@@ -207,8 +233,9 @@ gitignored. It is personal data and may reference internal systems.
    sliding back into old behaviour, and it is why the default works in sessions where no skill
    was ever invoked.
 
-Both hooks are registered in the `hooks` block of `~/.claude/settings.json`. Deleting that block
-disables all enforcement; the slash commands keep working.
+Both hooks are registered by the plugin (`hooks/hooks.json`) or, for the script install, in the
+`hooks` block of `~/.claude/settings.json`. Disabling the plugin or deleting that block disables
+all enforcement; the slash commands keep working.
 
 ### Fail-open
 

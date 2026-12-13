@@ -1,0 +1,12 @@
+{
+  "name": "ai-modes",
+  "description": "Who types, per task: pair, solve and study modes with a learning-debt log",
+  "owner": { "name": "Csaba Karsai" },
+  "plugins": [
+    {
+      "name": "ai-modes",
+      "source": "./claude",
+      "description": "Per-session pair, solve and study modes enforced by hooks, plus a decision and gap log"
+    }
+  ]
+}

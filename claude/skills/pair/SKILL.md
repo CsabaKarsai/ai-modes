@@ -2,7 +2,7 @@
 name: pair
 description: Default mode. Deliver the task while keeping the parts that build skill - you predict the decision and type the load-bearing lines, Claude writes the agreed scaffolding.
 disable-model-invocation: true
-allowed-tools: Bash($HOME/.claude/hooks/pair-unlock.sh *) Bash($HOME/.claude/hooks/debt.sh *)
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../hooks/pair-unlock.sh" *) Bash("${CLAUDE_SKILL_DIR}/../../hooks/debt.sh" *)
 ---
 
 ## THIS INVOCATION IS A MODE SWITCH AND NOTHING ELSE
@@ -85,7 +85,7 @@ Two stages. The first decides, the second builds.
   For each file agreed to be yours, unlock it and write it:
 
   ```
-  $HOME/.claude/hooks/pair-unlock.sh PATH
+  "${CLAUDE_SKILL_DIR}/../../hooks/pair-unlock.sh" PATH
   ```
 
   Never unlock a file holding the load-bearing lines. For their part: state the file, the
@@ -99,7 +99,7 @@ Two stages. The first decides, the second builds.
   Never answer these for them on the first pass.
 - **The 03:00 check — the acceptance test.** Three questions they would need to answer on-call
   with this change broken. For each one they cannot answer, run
-  `$HOME/.claude/hooks/debt.sh add gap TAG "the gap"`. If all three are answered, say so
+  `"${CLAUDE_SKILL_DIR}/../../hooks/debt.sh" add gap TAG "the gap"`. If all three are answered, say so
   plainly and finish — the mode has done its job and no separate review gate is needed.
 
 ## Why this is not a proof trace

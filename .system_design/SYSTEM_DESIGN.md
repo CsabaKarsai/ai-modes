@@ -29,6 +29,8 @@ Non-goals:
 | `hooks/mode-guard.sh` | `PreToolUse` hook on `Write\|Edit\|NotebookEdit\|Bash` | Denies writes the active mode does not allow; denies the agent switching modes or writing mode state, in every mode. |
 | `hooks/pair-unlock.sh` | script (agent-callable) | Adds a path to the session's pair unlock list; refuses guard code and mode state. |
 | `hooks/debt.sh` | script | Records decisions and gaps; reports them plus mode-switch statistics and their provenance. |
+| `hooks/hooks.json`, `.claude-plugin/` | plugin manifests | Register the two hooks and the skills as a Claude Code plugin; the repo root doubles as the marketplace. |
+| `install.sh` | fallback installer | Symlinks and hook merge for non-plugin use; refuses when the plugin is installed. |
 | `hooks/safe-run.sh` | wrapper | Fail-open: skips a hook script that does not parse. |
 | `rules/ai-modes.md` | user-level rule | Names the modes in every session and states that they decide who types, not the workflow. |
 | `skills/{pair,solve,study,debt}` | user-only skills | Confirm a switch in one line and carry the mode's standing instructions. They do not switch. |
@@ -41,7 +43,7 @@ Non-goals:
 | `unlocked/<session-id>` | Absolute paths unlocked as scaffolding in pair mode. |
 | `events.tsv` | `time, session, from, to, source` with source `user`, `direct` or `revert`; 4-column legacy rows count as `user`; `phase:mode` values from older rows read as their mode. |
 | `debt.md` | Decisions and gaps. |
-| `guard.conf` | Exempt paths and document patterns (user-edited). |
+| `guard.conf` | Optional override of the built-in exempt paths and document patterns; never created by the tooling. |
 
 ## 3. Behaviour (As Built)
 
@@ -72,6 +74,14 @@ Non-goals:
    instructions and debt logging do not, and relaying them by prompt is unenforceable. Known
    weakness, documented rather than patched: use `solve` for multi-agent work.
 
+8. **Plugin or script, never both.** Code locates itself (`realpath` of the running script), so the
+   same files work from the plugin cache or from `~/.claude/hooks`. Helper paths are given to the
+   agent by the banner, and skills use `${CLAUDE_SKILL_DIR}`, so nothing assumes `~/.claude/hooks`.
+   Plugin commands are namespaced (`/ai-modes:solve`); the banner accepts both forms. The guard's
+   self-protection covers both locations. State stays in `~/.claude/ai-modes/` because the plugin
+   directory is replaced on update. `install.sh` fails when the plugin is installed; if both end up
+   registered anyway, the banner warns.
+
 ## 4. Key decisions
 
 | Decision | Alternatives | Why this one |
@@ -82,4 +92,7 @@ Non-goals:
 | Tamper check before applying a typed switch | Switch first | A switch builds on the restored state. |
 | Remove the leak scan and the no-`--no-verify` rule with the spec tooling | Keep them as general hygiene | User decision: they exist to protect the spec tooling and are policy about shared text, not about who does the work. |
 | Subagents inherit the mode; no relay instructions | Treat subagents as always `solve`, or have the parent add mode text to their prompts | Always-`solve` would bypass the `pair` and `study` locks; prompt relay depends on the model complying and cannot be enforced. |
+| Plugin as the primary distribution, `install.sh` as fallback | Script only; plugin only | Updates, versioning and removal come with the plugin; the script stays for people who do not use plugins. |
+| Helper paths from the banner and `${CLAUDE_SKILL_DIR}` | A `bin/` directory on PATH | `bin/` does not exist in the script install; self-location works in both. |
+| `rules/ai-modes.md` not shipped in the plugin | Find a way to ship rules | No plugin component for rules was found; the per-turn banner already covers every session. |
 | Fail-open wrapper | Fail-closed | A broken guard cannot be repaired with the tools it blocks. |

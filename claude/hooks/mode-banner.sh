@@ -10,6 +10,10 @@
 set -uo pipefail
 
 ROOT="$HOME/.claude/ai-modes"
+# Where this script really lives: ~/.claude/hooks when linked by install.sh, the plugin's
+# hooks/ directory when loaded as a plugin. Helper scripts are named from here, never from $HOME.
+HOOKS=$(dirname "$(realpath "${BASH_SOURCE[0]}")")
+emit() { sed "s#@HOOKS@#$HOOKS#g"; }
 IN=$(cat)
 SID=$(jq -r '.session_id // ""' <<<"$IN" 2>/dev/null || echo "")
 PROMPT=$(jq -r '.prompt // ""' <<<"$IN" 2>/dev/null || echo "")
@@ -37,15 +41,21 @@ if [ -n "$RAWSTATE" ]; then
 fi
 
 # Apply /solve, /pair or /study typed by the user (raw form, or the expanded command-name tag).
-RAW_RE='^[[:space:]]*/(solve|pair|study)([[:space:]]|$)'
-TAG_RE='<command-name>/(solve|pair|study)</command-name>'
+# As a plugin the commands are namespaced (/ai-modes:solve); the bare form is the install.sh one.
+RAW_RE='^[[:space:]]*/(ai-modes:)?(solve|pair|study)([[:space:]]|$)'
+TAG_RE='<command-name>/(ai-modes:)?(solve|pair|study)</command-name>'
 NEW=""
 if [[ "$PROMPT" =~ $RAW_RE ]] || [[ "$PROMPT" =~ $TAG_RE ]]; then
-  NEW="${BASH_REMATCH[1]}"
+  NEW="${BASH_REMATCH[2]}"
 fi
 if [ -n "$SID" ] && [ -n "$NEW" ]; then
-  note "$(CLAUDE_CODE_SESSION_ID="$SID" AI_MODE_SOURCE=user "$HOME/.claude/hooks/mode-set.sh" "$NEW" 2>&1)"
+  note "$(CLAUDE_CODE_SESSION_ID="$SID" AI_MODE_SOURCE=user "$HOOKS/mode-set.sh" "$NEW" 2>&1)"
   STATE="$NEW"
+fi
+# Loaded as a plugin while install.sh hooks are also registered: every hook would run twice.
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ] && [ -r "$HOME/.claude/settings.json" ] &&
+   jq -e '[.hooks[]?[]?.hooks[]?.command // empty] | any(test("mode-banner\\.sh") and (contains("CLAUDE_PLUGIN_ROOT") | not))' "$HOME/.claude/settings.json" >/dev/null 2>&1; then
+  note "[AI-MODES WARNING] ai-modes is installed as a plugin and also through install.sh, so its hooks run twice. Run uninstall.sh from the ai-modes checkout and keep the plugin."
 fi
 [ -n "$NOTICE" ] && printf '%s\n' "$NOTICE"
 
@@ -59,19 +69,19 @@ fi
 
 case "$STATE" in
   solve)
-    cat <<'TXT'
+    emit <<'TXT'
 [AI-MODE: solve] Speed first. Full delegation, no teaching, no friction, no learning tax.
 Answer first: outcome in the opening sentence, evidence under it, anything unverified marked in
 one clause. If it runs long, the first three lines must be enough to act on. Cut preamble,
 restating the question, narrating what you are about to do, recaps, and closing summaries.
 Log each real decision fork as you make it, silently and without comment:
-  ~/.claude/hooks/debt.sh add decision TAG "chose X over Y" "the constraint that decided it"
+  @HOOKS@/debt.sh add decision TAG "chose X over Y" "the constraint that decided it"
 Only forks a competent engineer would actually weigh; max ~5 per task; never invent options to
 fill the format. When the work is finished, offer a recall pass once (quiz-first) and accept a no.
 TXT
     ;;
   study)
-    cat <<'TXT'
+    emit <<'TXT'
 [AI-MODE: study] Learning only, no delivery. Never write or edit code — the user types every line.
 Ask before you tell: quiz first, let them attempt, then correct. Explain the why, then wait.
 They should be producing most of the text. If you have written more than they have across the
@@ -79,12 +89,12 @@ last few exchanges, say so and hand back. Cut preamble, recaps, and closing summ
 TXT
     ;;
   *)
-    cat <<'TXT'
+    emit <<'TXT'
 [AI-MODE: pair — default] This mode was chosen to learn this task, whatever it happens to involve.
 All writes are locked. Before anything is written: state the constraints, name the real
 alternatives (names only, no verdict), ask which one wins and why, then WAIT for the answer.
 Mark the delta, agree the split, then unlock only agreed scaffolding and write it:
-  ~/.claude/hooks/pair-unlock.sh PATH
+  @HOOKS@/pair-unlock.sh PATH
 Never unlock the load-bearing lines — describe them and wait for the user to type them.
 Never narrate your own reasoning as if it were a proof; give constraints and alternatives that
 can be independently checked.

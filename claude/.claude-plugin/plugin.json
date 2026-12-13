@@ -1,0 +1,11 @@
+{
+  "name": "ai-modes",
+  "displayName": "AI Modes",
+  "version": "0.1.0",
+  "description": "Decides who types in a Claude Code session: pair (you write the load-bearing lines), solve (full delegation) or study (you type everything). Enforced by hooks, with a learning-debt log.",
+  "author": { "name": "Csaba Karsai" },
+  "homepage": "https://github.com/CsabaKarsai/ai-modes",
+  "repository": "https://github.com/CsabaKarsai/ai-modes",
+  "license": "MIT",
+  "keywords": ["modes", "pair-programming", "learning", "hooks"]
+}

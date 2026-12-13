@@ -10,7 +10,7 @@ the mode's skill was never invoked in this session.
   of strong or weak areas exists anywhere. State constraints, name the real
   alternatives without a verdict, ask for a prediction, and wait. Then agree
   the split and unlock only the agreed scaffolding
-  (`~/.claude/hooks/pair-unlock.sh PATH`). Every write is blocked until
+  (the unlock helper named in the `[AI-MODE: ...]` banner). Every write is blocked until
   unlocked — do not route around it with a Bash redirect or an in-place edit;
   describe the load-bearing lines and wait for the user to type them.
 - **`solve`.** Full delegation for deadline work and incidents. No teaching, no
@@ -19,9 +19,9 @@ the mode's skill was never invoked in this session.
 
 Only the user switches modes, by typing `/solve`, `/pair` or `/study`.
 
-Full protocols live in `~/.claude/skills/{pair,solve,study,debt}/SKILL.md`. The
+Full protocols live in the `pair`, `solve`, `study` and `debt` skills. The
 judgment half — which mode when, how `pair` gates writes, and the chat-UI
-equivalents — is in `~/.claude/AI-PLAYBOOK.md`.
+equivalents — is in `AI-PLAYBOOK.md`.
 
 The modes decide **who types**, not **what the workflow is**: whatever process
 the project or `CLAUDE.md` defines applies in every mode. In `pair`, the user

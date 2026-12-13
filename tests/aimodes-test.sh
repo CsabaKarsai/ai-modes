@@ -125,6 +125,62 @@ ok "uninstall keeps other hooks"    "$(jq -c '[.hooks.PreToolUse[].hooks[].comma
 ok "uninstall drops empty events"   "$(jq '.hooks | has("UserPromptSubmit")' $I/settings.json)" false
 ok "uninstall leaves no links"      "$(find $I/skills $I/hooks -type l | wc -l | tr -d ' ')" 0
 
+# Plugin mode: hooks run from a plugin-shaped directory under the plugin cache, commands are namespaced
+P=$T/.claude/plugins/cache/mk/ai-modes/0.1.0; mkdir -p $(dirname $P); cp -r $REPO/.. $P
+PB=$P/hooks/mode-banner.sh PG=$P/hooks/mode-guard.sh
+pbanner(){ jq -nc --arg s "$1" --arg p "$2" '{session_id:$s,prompt:$p}' | CLAUDE_PLUGIN_ROOT=$P bash $PB; }
+pguard(){ local r; r=$(jq -nc --arg s "$1" --arg t "$2" --arg c "$3" --arg f "$4" \
+  '{session_id:$s,tool_name:$t,tool_input:{command:$c,file_path:$f},cwd:"/tmp"}' | CLAUDE_PLUGIN_ROOT=$P bash $PG \
+  | jq -r '.hookSpecificOutput.permissionDecision // "allow"'); echo "${r:-allow}"; }
+pbanner pl1 "/ai-modes:solve" >/dev/null;   ok "plugin: namespaced /solve"    "$(mode pl1)" solve
+pbanner pl1 "<command-message>ai-modes:pair</command-message>
+<command-name>/ai-modes:pair</command-name>" >/dev/null; ok "plugin: namespaced tag form" "$(mode pl1)" pair
+pbanner pl1 "/ai-modes:study now" >/dev/null; ok "plugin: namespaced /study"   "$(mode pl1)" study
+pbanner pl1 "/solve" >/dev/null;            ok "plugin: bare form still works"  "$(mode pl1)" solve
+pbanner pl1 "/ai-modes:bogus" >/dev/null;   ok "plugin: unknown ignored"        "$(mode pl1)" solve
+pbanner pl1 "/other:solve" >/dev/null;      ok "plugin: other namespace ignored" "$(mode pl1)" solve
+ok "plugin: switch row logged as user"      "$(tail -1 $E | cut -f3-5 | tr '\t' ' ')" "study solve user"
+pbanner pl2 "/ai-modes:pair" >/dev/null
+out=$(pbanner pl2 "hi"); ok "plugin: banner names plugin helper"  "$(printf '%s' "$out" | command grep -c "$P/hooks/pair-unlock.sh")" 1
+ok "plugin: no leftover placeholder"        "$(printf '%s' "$out" | command grep -c '@HOOKS@')" 0
+printf pair > $S/pl2
+ok "plugin: guard code locked in pair"      "$(pguard pl2 Edit "" "$P/hooks/mode-guard.sh")" deny
+ok "plugin: skill locked in pair"           "$(pguard pl2 Edit "" "$P/skills/solve/SKILL.md")" deny
+ok "plugin: pair write locked"              "$(pguard pl2 Write "" "/tmp/a.py")" deny
+ok "plugin: pair state write denied"        "$(pguard pl2 Bash "printf solve > ~/.claude/ai-modes/sessions/pl2" "")" deny
+out=$(jq -nc '{session_id:"pl2",tool_name:"Write",tool_input:{file_path:"/tmp/a.py"},cwd:"/tmp"}' | CLAUDE_PLUGIN_ROOT=$P bash $PG | jq -r '.hookSpecificOutput.permissionDecisionReason')
+ok "plugin: deny message names plugin helper" "$(printf '%s' "$out" | command grep -c "$P/hooks/pair-unlock.sh")" 1
+printf solve > $S/pl2
+ok "plugin: solve edits guard code"         "$(pguard pl2 Edit "" "$P/hooks/mode-guard.sh")" allow
+out=$(cd /tmp && CLAUDE_CODE_SESSION_ID=pl3 bash $P/hooks/pair-unlock.sh $P/hooks/mode-guard.sh $P/skills/pair/SKILL.md /tmp/ok2.py 2>&1)
+ok "plugin: unlock refuses guard code"      "$(printf '%s' "$out" | command grep -c refused)" 2
+ok "plugin: manifests valid JSON"           "$(jq -e . $P/.claude-plugin/plugin.json $P/hooks/hooks.json $REPO/../../.claude-plugin/marketplace.json >/dev/null 2>&1; echo $?)" 0
+ok "plugin: hooks.json uses plugin root"    "$(jq -r '[.hooks[][].hooks[].command] | all(contains("${CLAUDE_PLUGIN_ROOT}"))' $P/hooks/hooks.json)" true
+ok "plugin: skills use skill dir, not HOME" "$(command grep -rc 'HOME/.claude/hooks' $P/skills | awk -F: '{s+=$2} END {print s+0}')" 0
+# Both install paths registered: the plugin's banner warns
+jq -n '{hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:"$HOME/.claude/hooks/safe-run.sh $HOME/.claude/hooks/mode-banner.sh"}]}]}}' > $T/.claude/settings.json
+out=$(pbanner pl4 "hi"); ok "plugin+manual: warning shown"   "$(printf '%s' "$out" | command grep -c 'AI-MODES WARNING')" 1
+out=$(jq -nc '{session_id:"pl4",prompt:"hi"}' | bash $PB); ok "manual only: no warning"   "$(printf '%s' "$out" | command grep -c 'AI-MODES WARNING')" 0
+jq -n '{hooks:{UserPromptSubmit:[{hooks:[{type:"command",command:"\"${CLAUDE_PLUGIN_ROOT}/hooks/mode-banner.sh\""}]}]}}' > $T/.claude/settings.json
+out=$(pbanner pl4 "hi"); ok "plugin only: no warning"        "$(printf '%s' "$out" | command grep -c 'AI-MODES WARNING')" 0
+rm -f $T/.claude/settings.json
+
+# install.sh refuses when the plugin is installed, by either record, and writes nothing
+for rec in installed enabled; do
+  X=$T/inst-$rec; mkdir -p $X/plugins
+  if [ $rec = installed ]; then jq -n '{version:2,plugins:{"ai-modes@mk":[{scope:"user"}]}}' > $X/plugins/installed_plugins.json
+  else jq -n '{enabledPlugins:{"ai-modes@mk":true}}' > $X/settings.json; fi
+  out=$(CLAUDE_DIR=$X bash $REPO/../../install.sh 2>&1); rc=$?
+  ok "install refuses ($rec plugin)"   "$rc" 1
+  ok "install refusal names plugin"    "$(printf '%s' "$out" | command grep -c 'installed as a Claude Code plugin')" 1
+  ok "install refusal writes nothing"  "$(ls $X | command grep -cE '^(hooks|skills|rules|ai-modes)$')" 0
+done
+X=$T/inst-other; mkdir -p $X/plugins; jq -n '{version:2,plugins:{"other@mk":[{}]}}' > $X/plugins/installed_plugins.json
+CLAUDE_DIR=$X bash $REPO/../../install.sh >/dev/null 2>&1; ok "install ok with unrelated plugins" "$?" 0
+ok "install registers plugin-root-free hooks" "$(jq -r '[.hooks[][].hooks[].command] | map(contains("CLAUDE_PLUGIN_ROOT")) | any' $X/settings.json)" false
+ok "install hook commands point at linked scripts" "$(jq -r '[.hooks[][].hooks[].command] | all(contains("$HOME/.claude/hooks/"))' $X/settings.json)" true
+ok "install no longer copies guard.conf" "$(ls $X/ai-modes)" "$(printf 'sessions\nunlocked')"
+
 # debt: records and reports; mode counts ignore phase-only legacy rows
 D=$T/.claude/ai-modes/debt.md
 CLAUDE_CODE_SESSION_ID=d1 bash $T/.claude/hooks/debt.sh add decision db "chose X over Y" "latency" >/dev/null

@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|NotebookEdit|Bash",
+        "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/safe-run.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/mode-guard.sh\"" }]
+      }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/safe-run.sh\" \"${CLAUDE_PLUGIN_ROOT}/hooks/mode-banner.sh\"" }] }
+    ]
+  }
+}

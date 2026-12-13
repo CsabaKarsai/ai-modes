@@ -2,10 +2,10 @@
 name: debt
 description: Show accumulated learning debt and mode usage, ranked into a short curriculum - plus the honest ship-vs-learn ratio and override count.
 disable-model-invocation: true
-allowed-tools: Bash($HOME/.claude/hooks/debt.sh report)
+allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../hooks/debt.sh" report)
 ---
 
-!`$HOME/.claude/hooks/debt.sh report`
+!`"${CLAUDE_SKILL_DIR}/../../hooks/debt.sh" report`
 
 # debt — the mirror
 

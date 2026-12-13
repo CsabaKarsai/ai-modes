@@ -16,8 +16,11 @@ set -uo pipefail
 ROOT="$HOME/.claude/ai-modes"
 # shellcheck source=/dev/null
 [ -f "$ROOT/guard.conf" ] && . "$ROOT/guard.conf"
-: "${EXEMPT:=^$HOME/\.claude/}"
-: "${NOTES_OK:=\.(md|txt)$}"
+: "${EXEMPT:=^$HOME/\.claude/|^/tmp/claude-|/\.git/}"
+: "${NOTES_OK:=\.(md|markdown|txt|rst|adoc)$}"
+# Where this script really lives: ~/.claude/hooks via install.sh, the plugin's hooks/ directory as a plugin.
+PLUGIN_ROOT=$(dirname "$(dirname "$(realpath "${BASH_SOURCE[0]}")")")
+HOOKS="$PLUGIN_ROOT/hooks"
 
 IN=$(cat)
 SID=$(jq -r  '.session_id // ""'           <<<"$IN")
@@ -44,7 +47,7 @@ abspath() {
 }
 
 deny() {
-  jq -n --arg r "$1" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
+  jq -n --arg r "${1//@HOOKS@/$HOOKS}" '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$r}}'
   exit 0
 }
 
@@ -55,7 +58,7 @@ and never invent options to fill the format), ask which one wins and why, then W
 Mark the delta, then agree the split - which lines carry the mechanism (theirs), which are scaffolding (yours).
 
 Then, for each file that is agreed scaffolding, unlock it and write it:
-  ~/.claude/hooks/pair-unlock.sh PATH
+  @HOOKS@/pair-unlock.sh PATH
 
 Never unlock the load-bearing part. Describe it in words, name the file and the location, then wait.
 Do not route around this with a Bash redirect, heredoc or an in-place edit.
@@ -70,7 +73,9 @@ Do not run mode-set.sh or write ~/.claude/ai-modes/ yourself, in any mode.'
 
 # Hardcoded rather than in guard.conf, because guard.conf is itself state the agent must not rewrite.
 STATE_RE='^('"$HOME"'|~|\$HOME)/\.claude/ai-modes/'
-SELF_RE='^('"$HOME"'|~|\$HOME)/\.claude/(hooks|skills/(pair|solve|study|debt))/'
+# Guard code is wherever it is installed: ~/.claude/{hooks,skills} (install.sh) or the plugin directory.
+RE_ESC=$(printf '%s' "$PLUGIN_ROOT" | sed 's/[][\\.*^$+?(){}|]/\\&/g')
+SELF_RE='^('"$HOME"'|~|\$HOME)/\.claude/(hooks|skills/(pair|solve|study|debt))/|^'"$RE_ESC"'/(hooks|skills)/'
 # mode-set.sh in command position (line start or after ; & | ( ` $( ), past env assignments and wrappers.
 RUN_SWITCH_RE='(^|[;&|(`]|\$\()[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((bash|sh|zsh|exec|env|command|source|\.)[[:space:]]+)*[^[:space:];&|]*mode-set\.sh'
 

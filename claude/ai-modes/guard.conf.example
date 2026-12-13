@@ -1,4 +1,7 @@
-# Guard configuration.
+# Guard configuration (optional override).
+#
+# The guard has these defaults built in. To change them, copy this file to
+# ~/.claude/ai-modes/guard.conf; it is read if present and never created for you.
 #
 # Deliberately contains NO list of technologies, languages or skill areas.
 # Which work deserves the learning tax is your call, made by choosing a mode --
