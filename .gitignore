@@ -3,3 +3,6 @@ debt.md
 events.tsv
 sessions/
 unlocked/
+
+# IDE settings
+.idea/*
