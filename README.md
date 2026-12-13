@@ -141,7 +141,7 @@ git clone <this repo> ~/dev/ai-modes
 cd ~/dev/ai-modes && ./install.sh
 ```
 
-Symlinks the skills, hooks, playbook and `rules/*.md` into `~/.claude`, copies `ai-mode/guard.conf` if absent,
+Symlinks the skills, hooks, playbook and `rules/*.md` into `~/.claude`, copies `ai-modes/guard.conf` if absent,
 and merges the hooks block into `settings.json` without touching your other settings. Anything
 replaced is backed up under `~/.claude/backups/`. Set `CLAUDE_DIR` to install elsewhere.
 
@@ -173,15 +173,15 @@ you across repositories.
 | `hooks/mode-banner.sh` | `UserPromptSubmit`: applies `/solve`, `/pair`, `/study`, reverts switches you did not make, injects the active mode. |
 | `hooks/pair-unlock.sh` | Marks one path as agreed scaffolding, writable in `pair`. |
 | `hooks/debt.sh` | `add` records a decision or a gap; `report` prints the summary used by `/debt` and `/study`. |
-| `ai-mode/guard.conf` | The never-guarded paths, and what counts as a document. Deliberately contains no technology list. |
-| `ai-mode/sessions/<session-id>` | Active mode. Absent file means `pair`; a `phase:mode` file from an older version reads as its mode. |
-| `ai-mode/unlocked/<session-id>` | Paths unlocked as scaffolding in this session. |
-| `ai-mode/debt.md` | TSV: date, session, kind (`decision` / `gap`), tag, text, why. |
-| `ai-mode/events.tsv` | Mode-switch history: time, session, from, to, source (`user`, `direct` or `revert`; rows without a source predate it and count as `user`). |
+| `ai-modes/guard.conf` | The never-guarded paths, and what counts as a document. Deliberately contains no technology list. |
+| `ai-modes/sessions/<session-id>` | Active mode. Absent file means `pair`; a `phase:mode` file from an older version reads as its mode. |
+| `ai-modes/unlocked/<session-id>` | Paths unlocked as scaffolding in this session. |
+| `ai-modes/debt.md` | TSV: date, session, kind (`decision` / `gap`), tag, text, why. |
+| `ai-modes/events.tsv` | Mode-switch history: time, session, from, to, source (`user`, `direct` or `revert`; rows without a source predate it and count as `user`). |
 | `AI-PLAYBOOK.md` | The judgment half: which mode when, and paste-able equivalents for the claude.ai chat UI, where slash commands do not exist. |
 | `rules/ai-modes.md` | A short user-level rule naming the modes, so they apply even in a session where no command was typed. Loaded like `CLAUDE.md`, without editing it. |
 
-Runtime state under `ai-mode/` — `sessions/`, `unlocked/`, `debt.md`, `events.tsv` — is
+Runtime state under `ai-modes/` — `sessions/`, `unlocked/`, `debt.md`, `events.tsv` — is
 gitignored. It is personal data and may reference internal systems.
 
 ### How the three mechanisms fit together
@@ -192,7 +192,7 @@ gitignored. It is personal data and may reference internal systems.
    hook, not in the skill, because that hook only fires on prompts you submit: a switch there
    is yours by construction. The skill body only confirms the switch in one line.
    - **User-only.** The guard denies the agent running `mode-set.sh` and writing anything under
-     `~/.claude/ai-mode/`, in every mode, and the hooks and mode skills under `~/.claude/` follow
+     `~/.claude/ai-modes/`, in every mode, and the hooks and mode skills under `~/.claude/` follow
      the active mode instead of being exempt. `pair-unlock.sh` refuses them as scaffolding.
    - **Tamper check.** Every prompt compares the session file with the last switch you made,
      before applying a new one. A mismatch or an invalid value (an agent switch that got past
@@ -241,7 +241,7 @@ Keep `safe-run.sh` tiny and leave it alone. It is the one file with no safety ne
   line from `mode-set.sh` is printed by the prompt hook; that is script output, and it is what
   keeps the override count visible.
 - **Switch protection is a heuristic too.** The guard catches `mode-set.sh` in command position
-  and writes to `~/.claude/ai-mode/` it can see. An exotic route (say, Python writing the state
+  and writes to `~/.claude/ai-modes/` it can see. An exotic route (say, Python writing the state
   file) gets past it; the tamper check then restores your mode at the next prompt and logs it.
   Deleting the session file is not reverted, because it falls back to `pair`, the safe
   direction.

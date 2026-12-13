@@ -6,14 +6,14 @@
 #   study           -> only notes writable; the user types every line of code
 #   solve           -> nothing denied
 #
-# In every mode the agent may not switch modes or write ~/.claude/ai-mode/, and the
+# In every mode the agent may not switch modes or write ~/.claude/ai-modes/, and the
 # guard's own hooks and mode skills follow the active mode instead of being exempt.
 #
 # Knows nothing about languages, frameworks or skill areas. Which work deserves
 # the learning tax is decided by which mode was chosen, not by this script.
 set -uo pipefail
 
-ROOT="$HOME/.claude/ai-mode"
+ROOT="$HOME/.claude/ai-modes"
 # shellcheck source=/dev/null
 [ -f "$ROOT/guard.conf" ] && . "$ROOT/guard.conf"
 : "${EXEMPT:=^$HOME/\.claude/}"
@@ -66,10 +66,10 @@ Explain what to write and why, then wait for them to produce it, then review wha
 Do not route around this with a Bash redirect, heredoc or an in-place edit.'
 
 SWITCH_MSG='Mode switches are user-only: the user types /solve, /pair or /study and the prompt hook applies it.
-Do not run mode-set.sh or write ~/.claude/ai-mode/ yourself, in any mode.'
+Do not run mode-set.sh or write ~/.claude/ai-modes/ yourself, in any mode.'
 
 # Hardcoded rather than in guard.conf, because guard.conf is itself state the agent must not rewrite.
-STATE_RE='^('"$HOME"'|~|\$HOME)/\.claude/ai-mode/'
+STATE_RE='^('"$HOME"'|~|\$HOME)/\.claude/ai-modes/'
 SELF_RE='^('"$HOME"'|~|\$HOME)/\.claude/(hooks|skills/(pair|solve|study|debt))/'
 # mode-set.sh in command position (line start or after ; & | ( ` $( ), past env assignments and wrappers.
 RUN_SWITCH_RE='(^|[;&|(`]|\$\()[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((bash|sh|zsh|exec|env|command|source|\.)[[:space:]]+)*[^[:space:];&|]*mode-set\.sh'

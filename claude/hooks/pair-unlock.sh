@@ -7,7 +7,7 @@
 #
 # Usage: pair-unlock.sh PATH [PATH ...]
 set -uo pipefail
-ROOT="$HOME/.claude/ai-mode"
+ROOT="$HOME/.claude/ai-modes"
 SID="${CLAUDE_CODE_SESSION_ID:-nosession}"
 mkdir -p "$ROOT/unlocked"
 F="$ROOT/unlocked/$SID"
@@ -24,7 +24,7 @@ for raw in "$@"; do
   p=$(realpath -m "$p" 2>/dev/null || printf '%s' "$p")
   # The guard's own code and the mode state are never scaffolding.
   case "$p" in
-    "$HOME/.claude/ai-mode/"*|"$SELF_DIR/hooks/"*|"$SELF_DIR/skills/"*)
+    "$HOME/.claude/ai-modes/"*|"$SELF_DIR/hooks/"*|"$SELF_DIR/skills/"*)
       echo "refused: $p is ai-modes guard code or mode state" >&2; continue ;;
   esac
   grep -qxF "$p" "$F" 2>/dev/null || printf '%s\n' "$p" >> "$F"

@@ -7,7 +7,7 @@
 #
 # debt.md columns: date, session, kind (decision|gap), tag, text, why
 set -uo pipefail
-ROOT="$HOME/.claude/ai-mode"; mkdir -p "$ROOT"
+ROOT="$HOME/.claude/ai-modes"; mkdir -p "$ROOT"
 D="$ROOT/debt.md"
 
 usage() { echo 'usage: debt.sh add <decision|gap> TAG "text" ["why"]  |  debt.sh report' >&2; exit 1; }

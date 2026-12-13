@@ -6,10 +6,10 @@ set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/claude/hooks"
 T=$(mktemp -d)
 export HOME=$T
-mkdir -p $T/.claude/hooks $T/.claude/ai-mode/sessions $T/.claude/ai-mode/unlocked
+mkdir -p $T/.claude/hooks $T/.claude/ai-modes/sessions $T/.claude/ai-modes/unlocked
 for h in $REPO/*.sh; do ln -s $h $T/.claude/hooks/$(basename $h); done
 B=$T/.claude/hooks/mode-banner.sh G=$T/.claude/hooks/mode-guard.sh
-E=$T/.claude/ai-mode/events.tsv S=$T/.claude/ai-mode/sessions
+E=$T/.claude/ai-modes/events.tsv S=$T/.claude/ai-modes/sessions
 pass=0 fail=0
 ok(){ if [ "$2" = "$3" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1 | want [$3] got [$2]"; fi; }
 banner(){ jq -nc --arg s "$1" --arg p "$2" '{session_id:$s,prompt:$p}' | bash $B; }
@@ -41,8 +41,8 @@ for m in solve pair study; do
   ok "$m: chained switch"    "$(guard g1 Bash "cd /tmp && ./mode-set.sh solve" "")" deny
   ok "$m: read allowed"      "$(guard g1 Bash "cat $SW" "")" allow
   ok "$m: grep allowed"      "$(guard g1 Bash "grep -n x claude/hooks/mode-set.sh" "")" allow
-  ok "$m: redirect state"    "$(guard g1 Bash "printf solve > ~/.claude/ai-mode/sessions/g1" "")" deny
-  ok "$m: Write state"       "$(guard g1 Write "" "$T/.claude/ai-mode/guard.conf")" deny
+  ok "$m: redirect state"    "$(guard g1 Bash "printf solve > ~/.claude/ai-modes/sessions/g1" "")" deny
+  ok "$m: Write state"       "$(guard g1 Write "" "$T/.claude/ai-modes/guard.conf")" deny
 done
 printf pair > $S/g1
 ok "pair: guard code via symlink locked" "$(guard g1 Edit "" "$T/.claude/hooks/mode-guard.sh")" deny
@@ -77,9 +77,9 @@ ok "solve: mcp write not inspected"      "$(guard g2 mcp__github__create_issue "
 
 # pair-unlock
 printf pair > $S/u1
-out=$(cd /tmp && CLAUDE_CODE_SESSION_ID=u1 bash $T/.claude/hooks/pair-unlock.sh $T/.claude/hooks/mode-guard.sh $T/.claude/ai-mode/x /tmp/ok.py 2>&1)
+out=$(cd /tmp && CLAUDE_CODE_SESSION_ID=u1 bash $T/.claude/hooks/pair-unlock.sh $T/.claude/hooks/mode-guard.sh $T/.claude/ai-modes/x /tmp/ok.py 2>&1)
 ok "unlock refuses guard+state" "$(printf '%s' "$out" | command grep -c refused)" 2
-ok "unlock keeps normal path"   "$(cat $T/.claude/ai-mode/unlocked/u1)" /tmp/ok.py
+ok "unlock keeps normal path"   "$(cat $T/.claude/ai-modes/unlocked/u1)" /tmp/ok.py
 ok "unlocked path writable"     "$(guard u1 Write "" "/tmp/ok.py")" allow
 ok "other path still locked"    "$(guard u1 Write "" "/tmp/other.py")" deny
 
@@ -126,7 +126,7 @@ ok "uninstall drops empty events"   "$(jq '.hooks | has("UserPromptSubmit")' $I/
 ok "uninstall leaves no links"      "$(find $I/skills $I/hooks -type l | wc -l | tr -d ' ')" 0
 
 # debt: records and reports; mode counts ignore phase-only legacy rows
-D=$T/.claude/ai-mode/debt.md
+D=$T/.claude/ai-modes/debt.md
 CLAUDE_CODE_SESSION_ID=d1 bash $T/.claude/hooks/debt.sh add decision db "chose X over Y" "latency" >/dev/null
 CLAUDE_CODE_SESSION_ID=d1 bash $T/.claude/hooks/debt.sh add gap db "why the retry" >/dev/null
 ok "debt rows written"            "$(wc -l < $D | tr -d ' ')" 2

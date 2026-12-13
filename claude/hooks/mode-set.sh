@@ -5,7 +5,7 @@
 # the agent running it. Any other caller is logged as source "direct" and reverted.
 set -uo pipefail
 
-ROOT="$HOME/.claude/ai-mode"
+ROOT="$HOME/.claude/ai-modes"
 SESSIONS="$ROOT/sessions"
 mkdir -p "$SESSIONS"
 

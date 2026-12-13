@@ -9,7 +9,7 @@
 # State is the mode. An absent file is pair; a leftover "phase:mode" file or events row reads as its mode.
 set -uo pipefail
 
-ROOT="$HOME/.claude/ai-mode"
+ROOT="$HOME/.claude/ai-modes"
 IN=$(cat)
 SID=$(jq -r '.session_id // ""' <<<"$IN" 2>/dev/null || echo "")
 PROMPT=$(jq -r '.prompt // ""' <<<"$IN" 2>/dev/null || echo "")

@@ -33,7 +33,7 @@ Non-goals:
 | `rules/ai-modes.md` | user-level rule | Names the modes in every session and states that they decide who types, not the workflow. |
 | `skills/{pair,solve,study,debt}` | user-only skills | Confirm a switch in one line and carry the mode's standing instructions. They do not switch. |
 
-### State (`~/.claude/ai-mode/`)
+### State (`~/.claude/ai-modes/`)
 
 | Path | Content |
 |---|---|
@@ -48,7 +48,7 @@ Non-goals:
 1. **Switching is user-only.** The banner hook fires only on prompts the user submits, so a
    switch it applies is user-made by construction. The guard denies the agent running the
    switch script (command position only; reading it stays allowed) and writing anything under
-   `~/.claude/ai-mode/`, in every mode.
+   `~/.claude/ai-modes/`, in every mode.
 2. **Tamper check.** Every prompt compares the session file with the last user-made switch.
    A mismatch is restored, shown as `[AI-MODE ALERT]`, logged as `revert` and counted by
    `/debt`. A deleted session file is not restored: it falls back to `pair`, the safe

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove the symlinks and the hooks block. Leaves your data in ai-mode/ alone.
+# Remove the symlinks and the hooks block. Leaves your data in ai-modes/ alone.
 set -euo pipefail
 DEST="${CLAUDE_DIR:-$HOME/.claude}"
 for m in pair solve study debt phase; do [ -L "$DEST/skills/$m" ] && rm -f "$DEST/skills/$m"; done
@@ -15,4 +15,4 @@ if [ -e "$DEST/settings.json" ] && command -v jq >/dev/null; then
     "$DEST/settings.json" > "$DEST/settings.json.new"
   mv "$DEST/settings.json.new" "$DEST/settings.json"
 fi
-echo "uninstalled. ai-mode/ data left in place."
+echo "uninstalled. ai-modes/ data left in place."

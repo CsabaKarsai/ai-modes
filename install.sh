@@ -12,7 +12,9 @@ BACKUP="$DEST/backups/ai-modes-$(date -u +%Y%m%dT%H%M%SZ)"
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
-mkdir -p "$DEST"/{hooks,skills,rules,ai-mode/sessions,ai-mode/unlocked,backups}
+# Data dir was named ai-mode before; move it once so sessions, debt log and guard.conf carry over.
+[ -d "$DEST/ai-mode" ] && [ ! -e "$DEST/ai-modes" ] && mv "$DEST/ai-mode" "$DEST/ai-modes"
+mkdir -p "$DEST"/{hooks,skills,rules,ai-modes/sessions,ai-modes/unlocked,backups}
 
 keep() { [ -e "$1" ] && [ ! -L "$1" ] && { mkdir -p "$BACKUP"; cp -a "$1" "$BACKUP/"; }; return 0; }
 link() { keep "$2"; rm -rf "$2"; ln -s "$1" "$2"; }
@@ -24,10 +26,10 @@ for h in "$SRC"/hooks/*.sh; do chmod +x "$h"; link "$h" "$DEST/hooks/$(basename 
 link "$SRC/AI-PLAYBOOK.md" "$DEST/AI-PLAYBOOK.md"
 for r in "$SRC"/rules/*.md; do link "$r" "$DEST/rules/$(basename "$r")"; done
 
-if [ -e "$DEST/ai-mode/guard.conf" ]; then
-  echo "kept existing ai-mode/guard.conf"
+if [ -e "$DEST/ai-modes/guard.conf" ]; then
+  echo "kept existing ai-modes/guard.conf"
 else
-  cp "$SRC/ai-mode/guard.conf" "$DEST/ai-mode/guard.conf"
+  cp "$SRC/ai-modes/guard.conf" "$DEST/ai-modes/guard.conf"
 fi
 
 SETTINGS="$DEST/settings.json"
